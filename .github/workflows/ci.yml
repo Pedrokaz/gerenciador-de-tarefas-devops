@@ -1,11 +1,15 @@
 
-name: CI - Gerenciador de Tarefas
+name: CI/CD - Gerenciador de Tarefas
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+
+permissions:
+  contents: read
+  packages: write
 
 jobs:
   test:
@@ -32,3 +36,37 @@ jobs:
 
       - name: Executar testes
         run: npm test
+
+  deploy:
+    name: Construir e publicar imagens Docker
+    runs-on: ubuntu-latest
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login no GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publicar imagem Backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: true
+          tags: ghcr.io/pedrokaz/gerenciador-de-tarefas-backend:latest
+
+      - name: Publicar imagem Frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: true
+          tags: ghcr.io/pedrokaz/gerenciador-de-tarefas-frontend:latest
